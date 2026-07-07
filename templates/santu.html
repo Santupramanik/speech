@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Santu's Intercom</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; font-family: sans-serif; background: #111; color: #fff; }
+        #micBtn { width: 150px; height: 150px; border-radius: 50%; border: none; background: red; color: white; font-size: 18px; font-weight: bold; cursor: pointer; }
+        #micBtn:active { background: darkred; transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+    <h1>Intercom Controller</h1>
+    <button id="micBtn">HOLD TO TALK</button>
+    <p id="status">Ready</p>
+
+    <script>
+        const socket = io();
+        const micBtn = document.getElementById('micBtn');
+        const statusText = document.getElementById('status');
+        let mediaRecorder;
+
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+            
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0 && socket.connected) {
+                    event.data.arrayBuffer().then(buffer => {
+                        socket.emit('audio_chunk', buffer);
+                    });
+                }
+            };
+        }).catch(err => {
+            statusText.innerText = "Microphone access denied!";
+            console.error(err);
+        });
+
+        // Start recording when holding down the button
+        micBtn.addEventListener('mousedown', startRecording);
+        micBtn.addEventListener('touchstart', startRecording);
+
+        // Stop recording when letting go
+        micBtn.addEventListener('mouseup', stopRecording);
+        micBtn.addEventListener('touchend', stopRecording);
+
+        function startRecording(e) {
+            e.preventDefault();
+            if (mediaRecorder && mediaRecorder.state === 'inactive') {
+                mediaRecorder.start(250); // Send audio chunks every 250ms
+                statusText.innerText = "TRANSMITTING LIVE...";
+            }
+        }
+
+        function stopRecording(e) {
+            e.preventDefault();
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                statusText.innerText = "Sent. Ready.";
+            }
+        }
+    </script>
+</body>
+</html>

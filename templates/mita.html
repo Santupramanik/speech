@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; font-family: sans-serif; background: #fafafa; color: #333; text-align: center; }
+        .box { padding: 30px; border-radius: 15px; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.05); max-width: 80%; }
+        button { padding: 12px 24px; border: none; background: #000; color: #fff; border-radius: 25px; cursor: pointer; font-size: 16px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h2 id="heading">Thinking of you today...</h2>
+        <p id="quote">Click below to unlock your daily note.</p>
+        <button id="startBtn">Open Note</button>
+    </div>
+
+    <script>
+        const socket = io();
+        const startBtn = document.getElementById('startBtn');
+        let audioContext;
+        let queue = [];
+        let isPlaying = false;
+
+        // Initialize audio container when she clicks the button
+        startBtn.addEventListener('click', () => {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            document.getElementById('heading').innerText = "Connected 🤍";
+            document.getElementById('quote').innerText = "Keep this page open while you study.";
+            startBtn.style.display = 'none';
+        });
+
+        // Listen for incoming audio chunks from your server
+        socket.on('play_audio', async (arrayBuffer) => {
+            if (!audioContext) return; // Haven't clicked yet
+
+            audioContext.decodeAudioData(arrayBuffer, (buffer) => {
+                queue.push(buffer);
+                if (!isPlaying) playNext();
+            }, (err) => console.error("Error decoding audio", err));
+        });
+
+        function playNext() {
+            if (queue.length === 0) {
+                isPlaying = false;
+                return;
+            }
+            isPlaying = true;
+            let buffer = queue.shift();
+            let source = audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioContext.destination);
+            source.onended = playNext;
+            source.start(0);
+        }
+    </script>
+</body>
+</html>
